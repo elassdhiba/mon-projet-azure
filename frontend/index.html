@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Mini stockage cloud</title>
+  <style>
+    body { font-family: sans-serif; max-width: 600px; margin: 2rem auto; }
+    li { margin: .5rem 0; }
+    button { margin-left: .5rem; }
+  </style>
+</head>
+<body>
+  <h1>Mini stockage cloud</h1>
+  <input type="file" id="fichier">
+  <button onclick="envoyer()">Uploader</button>
+  <button onclick="lister()">Actualiser</button>
+  <p id="message"></p>
+  <ul id="liste"></ul>
+
+  <script>
+    const message = t => document.getElementById('message').textContent = t;
+
+    // Appelle l'API et affiche les erreurs
+    async function api(url, options) {
+      const rep = await fetch(url, options);
+      const data = await rep.json();
+      if (!rep.ok) { message(data.erreur); throw new Error(data.erreur); }
+      return data;
+    }
+
+    async function lister() {
+      const { fichiers } = await api('/api/list');
+      const liste = document.getElementById('liste');
+      liste.textContent = '';
+      for (const nom of fichiers) {
+        const li = document.createElement('li');
+        li.textContent = nom;
+        const q = '?filename=' + encodeURIComponent(nom);
+        bouton(li, 'Télécharger', () => location.href = '/api/download' + q);
+        bouton(li, 'Partager', async () => prompt('Lien valable 1 h', (await api('/api/sas' + q)).url));
+        bouton(li, 'Supprimer', async () => {
+          message((await api('/api/delete' + q, { method: 'DELETE' })).message);
+          lister();
+        });
+        liste.appendChild(li);
+      }
+    }
+
+    function bouton(parent, texte, action) {
+      const b = document.createElement('button');
+      b.textContent = texte;
+      b.onclick = action;
+      parent.appendChild(b);
+    }
+
+    async function envoyer() {
+      const f = document.getElementById('fichier').files[0];
+      if (!f) return message('Choisissez un fichier');
+      const form = new FormData();
+      form.append('file', f);
+      message((await api('/api/upload?filename=' + encodeURIComponent(f.name), { method: 'POST', body: form })).message);
+      lister();
+    }
+
+    lister();
+  </script>
+</body>
+</html>
